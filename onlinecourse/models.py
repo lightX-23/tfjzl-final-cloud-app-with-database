@@ -53,6 +53,19 @@ class Question(models.Model):
     course=models.ForeignKey(Course,on_delete=models.CASCADE,related_name='questions')
     question_text=models.CharField(max_length=1000)
     grade=models.IntegerField(default=1)
+
+    def is_get_score(self, selected_ids):
+        """
+        Return True when the selected choices exactly match all correct
+        choices for this question. selected_ids may be a queryset or iterable
+        of Choice IDs.
+        """
+        selected_ids = {int(choice_id) for choice_id in selected_ids}
+        correct_ids = set(
+            self.choices.filter(is_correct=True).values_list('id', flat=True)
+        )
+        return bool(correct_ids) and selected_ids == correct_ids
+
     def __str__(self): return self.question_text
 
 class Choice(models.Model):
