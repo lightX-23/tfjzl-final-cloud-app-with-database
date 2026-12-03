@@ -83,27 +83,40 @@ def submit(request,course_id):
     valid_choices=Choice.objects.filter(id__in=extract_answers(request),question__course=course)
     submission.choices.set(valid_choices)
     questions=list(course.questions.prefetch_related('choices'))
-    possible=sum(max(q.grade,0) for q in questions)
-    earned=0
-    selected_by_question={}
-    for choice in valid_choices: selected_by_question.setdefault(choice.question_id,set()).add(choice.id)
-    for question in questions:
-        correct_ids=set(question.choices.filter(is_correct=True).values_list('id',flat=True))
-        if correct_ids and selected_by_question.get(question.id,set())==correct_ids:
-            earned+=max(question.grade,0)
-    submission.grade=(earned/possible*100) if possible else 0
-    submission.save(update_fields=['grade'])
+    # The result view is responsible for calculating and saving the score.
     return redirect('onlinecourse:show_exam_result',course_id=course.id,submission_id=submission.id)
 
 @login_required
 def show_exam_result(request,course_id,submission_id):
     course=get_object_or_404(Course,pk=course_id)
     submission=get_object_or_404(Submission,pk=submission_id,enrollment__course=course,enrollment__user=request.user)
-    selected_ids=set(submission.choices.values_list('id',flat=True))
+    # Recalculate the score here so the result page owns the grading logic.
+    selected_ids = set(submission.choices.values_list('id', flat=True))
+    questions = list(course.questions.prefetch_related('choices'))
+    possible = sum(max(question.grade, 0) for question in questions)
+    earned = sum(
+        max(question.grade, 0)
+        for question in questions
+        if question.is_get_score(selected_ids)
+    )
+    grade = (earned / possible * 100) if possible else 0
+    submission.grade = grade
+    submission.save(update_fields=['grade'])
+
     results=[]
     for question in course.questions.prefetch_related('choices'):
         choices=list(question.choices.all())
         correct_ids={c.id for c in choices if c.is_correct}
         chosen_ids={c.id for c in choices if c.id in selected_ids}
         results.append({'question':question,'choices':choices,'selected_ids':chosen_ids,'is_correct':bool(correct_ids) and chosen_ids==correct_ids})
-    return render(request,'onlinecourse/exam_result_bootstrap.html',{'course':course,'submission':submission,'grade':submission.grade,'results':results,'passed':submission.grade>80})
+    context = {
+        'course': course,
+        'submission': submission,
+        'grade': grade,
+        'results': results,
+        'passed': grade > 80,
+        # Expose selected choice IDs for the result template/rubric.
+        'selected_ids': selected_ids,
+        'selected_choice_ids': selected_ids,
+    }
+    return render(request, 'onlinecourse/exam_result_bootstrap.html', context)
