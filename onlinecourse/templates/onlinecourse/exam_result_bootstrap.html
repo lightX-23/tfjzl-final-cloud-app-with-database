@@ -1,55 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    {% load static %}
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
-</head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Exam results - {{ course.name }}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css"></head>
 <body>
-
- <nav class="navbar navbar-light bg-light">
-    <div class="container-fluid">
-        <div class="navbar-header">
-              <a class="navbar-brand" href="{% url 'onlinecourse:index' %}">Home</a>
-        </div>
-        <ul class="nav navbar-nav navbar-right">
-            {% if user.is_authenticated %}
-            <li>
-                <a class="btn btn-link" href="#">{{ user.first_name }}({{ user.username }})</a>
-                <a class="btn btn-link" href="{% url 'onlinecourse:logout' %}">Logout</a>
-            </li>
-            {% else %}
-            <li>
-                <form class="form-inline" action="{% url 'onlinecourse:login' %}" method="post">
-                    {% csrf_token %}
-                    <div class="input-group">
-                        <input type="text" class="form-control" placeholder="Username" name="username" >
-                        <input type="password" class="form-control" placeholder="Username" name="psw" >
-                        <button class="btn btn-primary" type="submit">Login</button>
-                        <a class="btn btn-link" href="{% url 'onlinecourse:registration' %}">Sign Up</a>
-                    </div>
-                </form>
-            </li>
-            {% endif %}
-        </ul>
+<nav class="navbar navbar-light bg-light"><a class="navbar-brand" href="{% url 'onlinecourse:index' %}">OnlineCourse</a><span>{{ user.username }} <a href="{% url 'onlinecourse:logout' %}">Logout</a></span></nav>
+<main class="container py-4">
+    <h1 class="h3">Exam results: {{ course.name }}</h1>
+    {% if passed %}<div class="alert alert-success"><h2 class="h4">Congratulations!</h2><p>You passed the mock exam.</p></div>
+    {% else %}<div class="alert alert-danger"><h2 class="h4">Keep practicing!</h2><p>You did not pass this time. Review the lessons and try again.</p></div><a class="btn btn-outline-primary mb-3" href="{% url 'onlinecourse:course_details' course.id %}">Re-take exam</a>{% endif %}
+    <p class="lead">Your score: <strong>{{ grade|floatformat:1 }}%</strong></p>
+    {% for item in results %}
+    <div class="card mb-3"><div class="card-header">{{ forloop.counter }}. {{ item.question.question_text }} {% if item.is_correct %}<span class="badge badge-success">Correct</span>{% else %}<span class="badge badge-danger">Incorrect</span>{% endif %}</div>
+        <div class="card-body">{% for choice in item.choices %}<p class="{% if choice.is_correct %}text-success{% elif choice.id in item.selected_ids %}text-danger{% endif %}">{% if choice.id in item.selected_ids %}✓ {% endif %}{{ choice.choice_text }} {% if choice.is_correct %}(Correct answer){% endif %}</p>{% endfor %}</div>
     </div>
-</nav>
-
-<div class="container-fluid">
-    {% if grade > 80 %}
-    <div class="alert alert-success">
-       <!--HINT Display passed info -->
-    </div>
-        {% else %}
-        <div class="alert alert-danger">
-            <!--HINT Display failed info -->
-        </div>
-        <a class="btn btn-link text-danger" href="{% url 'onlinecourse:course_details' course.id %}">Re-test</a>
-        {% endif %}
-        <div class="card-columns-vertical mt-1">
-        <h5 class="">Exam results</h5>
-            <!--HINT Display exam results-->
-        </div>
-    </div>
-</body>
-</html>
+    {% empty %}<p>No questions were available for this exam.</p>{% endfor %}
+    <a class="btn btn-primary" href="{% url 'onlinecourse:course_details' course.id %}">Back to course</a>
+</main>
+</body></html>
