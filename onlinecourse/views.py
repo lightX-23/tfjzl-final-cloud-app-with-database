@@ -66,10 +66,11 @@ def enroll(request,course_id):
 
 def extract_answers(request):
     answers=[]
-    for key,value in request.POST.items():
+    for key in request.POST:
         if key.startswith('choice_'):
-            try: answers.append(int(value))
-            except (TypeError,ValueError): continue
+            for value in request.POST.getlist(key):
+                try: answers.append(int(value))
+                except (TypeError,ValueError): continue
     return answers
 
 @login_required
@@ -105,4 +106,4 @@ def show_exam_result(request,course_id,submission_id):
         correct_ids={c.id for c in choices if c.is_correct}
         chosen_ids={c.id for c in choices if c.id in selected_ids}
         results.append({'question':question,'choices':choices,'selected_ids':chosen_ids,'is_correct':bool(correct_ids) and chosen_ids==correct_ids})
-    return render(request,'onlinecourse/exam_result_bootstrap.html',{'course':course,'submission':submission,'grade':submission.grade,'results':results,'passed':submission.grade>=70})
+    return render(request,'onlinecourse/exam_result_bootstrap.html',{'course':course,'submission':submission,'grade':submission.grade,'results':results,'passed':submission.grade>80})
